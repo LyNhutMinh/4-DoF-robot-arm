@@ -1,0 +1,1750 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mô phỏng 3D Robot 4 Trục + Tay Kẹp Servo (FK + Joint XYZ) – v2.15.2</title>
+<style>
+  :root {
+    --bg: #eef1f6;
+    --card: #ffffff;
+    --header: #1f3a5f;
+    --text: #2d3748;
+    --muted: #64748b;
+    --border: #d5dbe5;
+    --c0: #8e44ad;
+    --c1: #3a7bd5;
+    --c2: #e67e22;
+    --c3: #c0392b;
+    --cs: #16a085;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  header {
+    background: var(--header);
+    color: #fff;
+    padding: 9px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+  }
+  header h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+  }
+  header .sub {
+    font-size: 12px;
+    color: #b7c9e2;
+    margin-top: 2px;
+  }
+  .badge {
+    background: rgba(255,255,255,0.14);
+    border: 1px solid rgba(255,255,255,0.22);
+    color: #e2ecf9;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .main {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    padding: 10px 12px;
+    gap: 12px;
+  }
+  .sidebar {
+    width: 405px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px 13px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  }
+  .card-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--header);
+    margin: 0 0 8px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .axis-row {
+    margin-bottom: 9px;
+  }
+  .axis-row:last-child { margin-bottom: 0; }
+  .axis-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+  .axis-tag {
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 6px;
+    min-width: 96px;
+    text-align: center;
+    cursor: help;
+  }
+  .axis-inputs {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .axis-inputs input[type="number"] {
+    width: 66px;
+    padding: 3px 5px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-family: Consolas, monospace;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-align: center;
+    color: var(--text);
+  }
+  .axis-inputs .unit {
+    font-size: 11.5px;
+    color: var(--muted);
+    min-width: 22px;
+  }
+  .btn-jog {
+    background: #526074;
+    color: #fff;
+    padding: 3px 7px;
+    font-size: 12px;
+    font-weight: 700;
+    border-radius: 5px;
+    min-width: 24px;
+    line-height: 1.2;
+  }
+  input[type="range"] {
+    width: 100%;
+    cursor: pointer;
+    accent-color: #2f80ed;
+  }
+  .axis-range-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: var(--muted);
+    font-family: Consolas, monospace;
+    margin-top: -2px;
+  }
+  .jog-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 8px;
+    padding-top: 7px;
+    border-top: 1px dashed #e2e8f0;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .jog-bar select {
+    padding: 2px 6px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-family: Consolas, monospace;
+    font-size: 12px;
+    font-weight: 600;
+    background: #f8fafc;
+    color: var(--text);
+    cursor: pointer;
+  }
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  button {
+    border: none;
+    border-radius: 7px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: filter 0.15s, transform 0.05s;
+    color: #fff;
+    background: #475569;
+  }
+  button:hover { filter: brightness(1.08); }
+  button:active { transform: translateY(1px); }
+  .btn-primary { background: #2f80ed; }
+  .btn-teal { background: #0e7490; }
+  .btn-green { background: #16a085; }
+  .btn-orange { background: #d35400; }
+  .btn-purple { background: #7c3aed; }
+  .btn-light {
+    background: #e2e8f0;
+    color: #1e293b;
+  }
+  .btn-sm {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+  .chk-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #334155;
+    background: #e2e8f0;
+    padding: 4px 8px;
+    border-radius: 7px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .chk-label input { cursor: pointer; margin: 0; }
+  .presets-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .coords-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .coord-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 7px;
+    padding: 5px 7px;
+    text-align: center;
+  }
+  .coord-box.cx { border-top: 3px solid #e53935; }
+  .coord-box.cy { border-top: 3px solid #2e7d32; }
+  .coord-box.cz { border-top: 3px solid #1e88e5; }
+  .coord-box .lbl {
+    font-size: 10.5px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .coord-box .val {
+    font-family: Consolas, monospace;
+    font-size: 13px;
+    font-weight: 700;
+    color: #0f172a;
+    margin-top: 2px;
+  }
+  .fk-subline {
+    margin-top: 6px;
+    font-size: 11px;
+    font-family: Consolas, monospace;
+    color: #475569;
+    background: #f1f5f9;
+    border-radius: 6px;
+    padding: 4px 8px;
+    text-align: center;
+  }
+  .serial-box {
+    background: #1e2430;
+    color: #7ee0a1;
+    font-family: Consolas, monospace;
+    font-size: 11.5px;
+    padding: 7px 10px;
+    border-radius: 7px;
+    word-break: break-all;
+    margin-bottom: 7px;
+  }
+  .dir-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 7px;
+    padding: 4px 8px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    font-size: 11px;
+    color: #334155;
+  }
+  .dir-row code {
+    font-family: Consolas, monospace;
+    font-weight: 700;
+    color: #0f172a;
+  }
+  .dir-row.inverted {
+    background: #fff7ed;
+    border-color: #fdba74;
+    color: #9a3412;
+  }
+  .dir-row.inverted code { color: #c2410c; }
+  details.calib summary {
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--header);
+    user-select: none;
+    outline: none;
+  }
+  .calib-body {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .calib-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .calib-row input[type="number"] {
+    width: 68px;
+    padding: 3px 5px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-family: Consolas, monospace;
+    font-size: 12px;
+    text-align: center;
+  }
+  .calib-row label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11.5px;
+    cursor: pointer;
+  }
+  .viewport-wrap {
+    flex: 1;
+    min-width: 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  }
+  .viewport-bar {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    background: #f8fafc;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .viewport-bar .hint {
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .canvas-container {
+    flex: 1;
+    position: relative;
+    min-height: 320px;
+    background: #ffffff;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+  }
+  canvas:active { cursor: grabbing; }
+  .hud {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    background: rgba(255,255,255,0.93);
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-family: Consolas, monospace;
+    font-size: 11.5px;
+    color: #334155;
+    pointer-events: none;
+    line-height: 1.5;
+    box-shadow: 0 2px 6px rgba(15,23,42,0.06);
+  }
+  .xyz-legend {
+    position: absolute;
+    right: 12px;
+    top: 12px;
+    background: rgba(255,255,255,0.93);
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 11.5px;
+    font-weight: 700;
+    display: flex;
+    gap: 10px;
+    pointer-events: none;
+    box-shadow: 0 2px 6px rgba(15,23,42,0.06);
+  }
+  .toast {
+    position: fixed;
+    bottom: 18px;
+    right: 18px;
+    background: #1e293b;
+    color: #fff;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s;
+    z-index: 20;
+  }
+  .joint-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 6px;
+    font-family: Consolas, monospace;
+    font-size: 11px;
+  }
+  .joint-table th, .joint-table td {
+    padding: 3px 5px;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: right;
+  }
+  .joint-table th:first-child, .joint-table td:first-child { text-align: left; }
+  .joint-table th { color: var(--muted); font-weight: 700; }
+  .calib-row select {
+    padding: 3px 6px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 11.5px;
+    background: #fff;
+    color: var(--text);
+  }
+  .calib-row input[type="range"] {
+    width: 130px;
+    accent-color: #2f80ed;
+    cursor: pointer;
+  }
+  .toast.show { opacity: 1; }
+  @media (max-width: 960px) {
+    body { height: auto; overflow: auto; }
+    .main { flex-direction: column; }
+    .sidebar { width: 100%; overflow: visible; }
+    .canvas-container { height: 500px; }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>MÔ PHỎNG 3D ROBOT 4 TRỤC + TAY KẸP SERVO</h1>
+      <div class="sub">Động học thuận (FK) • Joint J0..J3 • Hệ trục X–Y–Z 3D • Đồng bộ v2.15.2 (Home LV: J2=3°, J3=55° chữ L • Duỗi ngang: J2=90°, J3=55°)</div>
+    </div>
+    <div class="badge">v2.15.2 • Joint XYZ</div>
+  </header>
+
+  <div class="main">
+    <aside class="sidebar">
+      <section class="card">
+        <div class="card-title">
+          <span>Tư thế nhanh (Presets)</span>
+        </div>
+        <div class="presets-grid">
+          <button class="btn-primary" onclick="applyPreset('home_nghi')" title="[0, -7.5, 0, 0] • Servo 90°">⌂ Home nghỉ (Endstop)</button>
+          <button class="btn-teal" onclick="applyPreset('home_lv')" title="[0, 0, 3, 55] • Servo 90° (chữ L chuẩn)">⌖ Home làm việc (L)</button>
+          <button class="btn-orange" onclick="applyPreset('ngang')" title="[0, 0, 90, 55] • s1=3°, s2=0°">━ Duỗi thẳng ngang</button>
+          <button class="btn-purple" onclick="applyPreset('vuon_cao')" title="[150, 30, 20, 100] • s1=73°, s2=45°">↗ Vươn cao</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">
+          <span>Điều khiển Joint (J0..J3) &amp; Servo</span>
+          <button id="btnDaoT3" class="btn-sm" onclick="toggleDaoT3()" title="Đảo chiều khớp khuỷu J3 và đồng bộ lệnh 3:DIR:-1 / 3:DIR:1">⇄ Đảo chiều (+)</button>
+        </div>
+
+        <div class="axis-row">
+          <div class="axis-top">
+            <span class="axis-tag" style="background: var(--c0)" title="J0 / Trục 0 (Mega Serial1, 115200): Ray trượt ngang (0 .. 300 mm)">J0 · Ray</span>
+            <div class="axis-inputs">
+              <button class="btn-jog" onclick="jogAxis(0, -1)" title="Giảm J0 theo bước jog">−</button>
+              <input id="num0" type="number" min="0" max="300" step="0.5" value="0" />
+              <button class="btn-jog" onclick="jogAxis(0, 1)" title="Tăng J0 theo bước jog">+</button>
+              <span class="unit">mm</span>
+            </div>
+          </div>
+          <input id="rng0" type="range" min="0" max="300" step="0.5" value="0" />
+          <div class="axis-range-labels"><span>0 mm</span><span>300 mm</span></div>
+        </div>
+
+        <div class="axis-row">
+          <div class="axis-top">
+            <span class="axis-tag" style="background: var(--c1)" title="J1 / Trục 1 (Mega Serial2, 115200): Xoay đế S0 (-7.5 .. 180°)">J1 · Đế</span>
+            <div class="axis-inputs">
+              <button class="btn-jog" onclick="jogAxis(1, -1)" title="Giảm J1 theo bước jog">−</button>
+              <input id="num1" type="number" min="-7.5" max="180" step="0.5" value="0" />
+              <button class="btn-jog" onclick="jogAxis(1, 1)" title="Tăng J1 theo bước jog">+</button>
+              <span class="unit">độ</span>
+            </div>
+          </div>
+          <input id="rng1" type="range" min="-7.5" max="180" step="0.5" value="0" />
+          <div class="axis-range-labels"><span>-7.5°</span><span>180°</span></div>
+        </div>
+
+        <div class="axis-row">
+          <div class="axis-top">
+            <span class="axis-tag" style="background: var(--c2)" title="J2 / Trục 2 (Mega Serial3, 115200): Xoay dọc vai S2 (0 .. 90°)">J2 · Vai</span>
+            <div class="axis-inputs">
+              <button class="btn-jog" onclick="jogAxis(2, -1)" title="Giảm J2 theo bước jog">−</button>
+              <input id="num2" type="number" min="0" max="90" step="0.5" value="3" />
+              <button class="btn-jog" onclick="jogAxis(2, 1)" title="Tăng J2 theo bước jog">+</button>
+              <span class="unit">độ</span>
+            </div>
+          </div>
+          <input id="rng2" type="range" min="0" max="90" step="0.5" value="3" />
+          <div class="axis-range-labels"><span>0°</span><span>90°</span></div>
+        </div>
+
+        <div class="axis-row">
+          <div class="axis-top">
+            <span class="axis-tag" style="background: var(--c3)" title="J3 / Trục 3 (Mega SoftSerial, 9600): Gập dọc khuỷu S4 (0 .. 150°)">J3 · Khuỷu</span>
+            <div class="axis-inputs">
+              <button class="btn-jog" onclick="jogAxis(3, -1)" title="Giảm J3 theo bước jog">−</button>
+              <input id="num3" type="number" min="0" max="150" step="0.5" value="55" />
+              <button class="btn-jog" onclick="jogAxis(3, 1)" title="Tăng J3 theo bước jog">+</button>
+              <span class="unit">độ</span>
+            </div>
+          </div>
+          <input id="rng3" type="range" min="0" max="150" step="0.5" value="55" />
+          <div class="axis-range-labels"><span>0°</span><span>150°</span></div>
+        </div>
+
+        <hr style="border:none;border-top:1px solid #e2e8f0;margin:8px 0;" />
+
+        <div class="axis-row">
+          <div class="axis-top">
+            <span class="axis-tag" style="background: var(--cs)" title="Tay kẹp Servo D9 (0 .. 180°, lệnh SV:<góc>, Mở=120°, Kẹp=30°)">SV · Kẹp</span>
+            <div class="axis-inputs">
+              <button class="btn-sm btn-green" onclick="setServo(SERVO_GOC_MO)">Mở</button>
+              <button class="btn-sm btn-green" onclick="setServo(SERVO_GOC_KEP)">Kẹp</button>
+              <button class="btn-jog" onclick="jogServo(-1)" title="Giảm góc Servo">−</button>
+              <input id="numS" type="number" min="0" max="180" step="1" value="90" style="width:52px;" />
+              <button class="btn-jog" onclick="jogServo(1)" title="Tăng góc Servo">+</button>
+            </div>
+          </div>
+          <input id="rngS" type="range" min="0" max="180" step="1" value="90" />
+          <div class="axis-range-labels"><span>0° (Kẹp)</span><span>180° (Mở)</span></div>
+        </div>
+
+        <div class="jog-bar">
+          <span>Bước jog (− / +): mm cho J0, độ cho J1..J3 &amp; SV</span>
+          <select id="selJog" title="Chọn bước nhảy mỗi lần bấm nút − / +">
+            <option value="0.5">0.5</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="5" selected>5</option>
+            <option value="10">10</option>
+            <option value="20">20</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-title"><span>Tọa độ đầu mút (P2) &amp; Góc khớp FK</span></div>
+        <div class="coords-grid">
+          <div class="coord-box cx"><div class="lbl" style="color:#e53935;">X (Ray)</div><div class="val" id="outX">0.0</div></div>
+          <div class="coord-box cy"><div class="lbl" style="color:#2e7d32;">Y (Trước)</div><div class="val" id="outY">0.0</div></div>
+          <div class="coord-box cz"><div class="lbl" style="color:#1e88e5;">Z (Cao)</div><div class="val" id="outZ">0.0</div></div>
+          <div class="coord-box"><div class="lbl">Góc Vai (s1)</div><div class="val" id="outS1">90.0°</div></div>
+          <div class="coord-box"><div class="lbl">Góc Khuỷu (s2)</div><div class="val" id="outS2">0.0°</div></div>
+          <div class="coord-box"><div class="lbl">Xoay đế (ψ)</div><div class="val" id="outYaw">0.0°</div></div>
+        </div>
+        <div class="fk-subline" id="outEE">Chốt ngàm kẹp (EE): X=0.0  Y=0.0  Z=0.0</div>
+        <details class="calib" style="margin-top:7px;">
+          <summary style="font-size:11.5px;">Tọa độ (X, Y, Z) từng Joint (J0..J3, P2, EE)</summary>
+          <table class="joint-table">
+            <thead>
+              <tr><th>Khớp</th><th>X</th><th>Y</th><th>Z</th></tr>
+            </thead>
+            <tbody id="jointCoordsBody"></tbody>
+          </table>
+          <div style="font-size:10.5px;color:var(--muted);margin-top:4px;">
+            J0..J3, EE theo mô hình 3D; P2 theo hằng số FK.
+          </div>
+        </details>
+      </section>
+
+      <section class="card">
+        <div class="card-title"><span>Chuỗi lệnh Serial gửi Mega</span></div>
+        <div class="serial-box" id="serialOut">0:0  |  1:0  |  2:3  |  3:55  |  SV:90</div>
+        <div class="dir-row" id="dirRow">
+          <span>Chiều motor J3: <code id="dirCmdOut">3:DIR:1</code></span>
+          <button class="btn-sm btn-light" onclick="copyDirCmd()">Sao chép DIR</button>
+        </div>
+        <button class="btn-green" style="width:100%;" onclick="copySerial()">📋 Sao chép lệnh Serial</button>
+      </section>
+
+      <section class="card">
+        <details class="calib">
+          <summary>⚙ Căn chỉnh 3D (đồng bộ v2.15.2)</summary>
+          <div class="calib-body">
+            <div class="calib-row">
+              <span>Góc gốc Vai (J2):</span>
+              <input id="cfgVai0" type="number" min="-180" max="180" step="0.5" value="90" />
+              <label><input id="cfgDaoVai" type="checkbox" checked /> Đảo Vai (-)</label>
+            </div>
+            <div class="calib-row">
+              <span>Góc gốc Khuỷu (J3):</span>
+              <input id="cfgKhuyu0" type="number" min="-180" max="180" step="0.5" value="0" />
+              <label><input id="cfgDaoKhuyu" type="checkbox" /> Đảo Khuỷu (-)</label>
+            </div>
+            <div class="calib-row">
+              <span>Chế độ XYZ khớp:</span>
+              <select id="cfgFrameMode">
+                <option value="local" selected>Theo hướng khớp (Local)</option>
+                <option value="world">Song song gốc O (World)</option>
+              </select>
+            </div>
+            <div class="calib-row">
+              <span>Cỡ mũi tên XYZ (<span id="lblFrameLen">32</span>):</span>
+              <input id="cfgFrameLen" type="range" min="18" max="75" step="2" value="32" />
+            </div>
+            <div class="calib-row">
+              <label><input id="cfgFrameLbl" type="checkbox" checked /> Nhãn x, y, z</label>
+              <label><input id="cfgFrameEE" type="checkbox" /> Hiện tại chốt kẹp EE</label>
+            </div>
+            <div style="font-size:11px;color:var(--muted);line-height:1.4;">
+              Hằng số FK: L1=<span id="lblL1">135</span>, L2=<span id="lblL2">125</span>, H_vai=<span id="lblHVai">146</span>, Lệch_Z=<span id="lblLechZ">0</span> (đổi trong code JS nếu dùng số đo SolidWorks thật).
+            </div>
+            <button class="btn-sm btn-light" style="align-self:flex-start;" onclick="resetCalibration()">Khôi phục mặc định v2.15.2</button>
+          </div>
+        </details>
+      </section>
+    </aside>
+
+    <section class="viewport-wrap">
+      <div class="viewport-bar">
+        <div class="btn-row">
+          <button class="btn-primary btn-sm" onclick="setView('iso')">Góc 3D (Iso)</button>
+          <button class="btn-light btn-sm" onclick="setView('side')">Nhìn bên (Y–Z)</button>
+          <button class="btn-light btn-sm" onclick="setView('front')">Chính diện (X–Z)</button>
+          <button class="btn-light btn-sm" onclick="setView('top')">Trên xuống (Top)</button>
+          <button class="btn-light btn-sm" onclick="zoomBy(1.15)">＋</button>
+          <button class="btn-light btn-sm" onclick="zoomBy(0.87)">－</button>
+          <label class="chk-label"><input type="checkbox" id="chkJoint" checked onchange="render()" /> Khớp Joint</label>
+          <label class="chk-label"><input type="checkbox" id="chkJointXYZ" checked onchange="render()" /> XYZ trên Joint</label>
+          <label class="chk-label"><input type="checkbox" id="chkAxes" checked onchange="render()" /> Trục XYZ</label>
+          <label class="chk-label"><input type="checkbox" id="chkDrop" checked onchange="render()" /> Đường gióng P2</label>
+        </div>
+        <div class="hint">Kéo chuột xoay 3D • Cuộn chuột zoom • Nhấp đúp về Iso</div>
+      </div>
+      <div class="canvas-container">
+        <canvas id="cv3d"></canvas>
+        <div class="hud" id="hud"></div>
+        <div class="xyz-legend">
+          <span style="color:#e53935;">━ X (Đỏ)</span>
+          <span style="color:#2e7d32;">━ Y (Xanh lá)</span>
+          <span style="color:#1e88e5;">━ Z (Xanh dương)</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast">Đã sao chép lệnh Serial!</div>
+
+<script>
+// ==================== HẰNG SỐ ĐỒNG BỘ VỚI PYTHON v2.15.2 ====================
+const MAX_TRUC_0 = 300.0;
+const GOC_LECH_HOME_T1 = 7.5;
+const VI_TRI_HOME_NGHI = [0.0, -GOC_LECH_HOME_T1, 0.0, 0.0];
+const VI_TRI_HOME_LAM_VIEC = [0.0, 0.0, 3.0, 55.0];
+
+const CHIEU_DAI_1 = 135.0;
+const CHIEU_DAI_2 = 125.0;
+const CHIEU_CAO_TAM = 44.0;
+const KHOANG_RAY = 130.0;
+const CAO_TRUC_VAI = 112.0;
+const CAO_DE_XE = 34.0;
+const CAO_KHOP_J1 = CAO_DE_XE + 86.0;
+const LECH_KHOP_KEP = 45.0;
+
+// Thông số dùng cho dải số FK (X, Y, Z). Thay bằng số đo SolidWorks thật nếu muốn ra mm thực tế.
+const FK_L1_MM = CHIEU_DAI_1;
+const FK_L2_MM = CHIEU_DAI_2;
+const FK_H_VAI_MM = CAO_DE_XE + CAO_TRUC_VAI; // 146.0
+const FK_LECH_Z_MM = 0.0;                     // đặt -LECH_KHOP_KEP (-45.0) nếu đo tại tâm ngàm kẹp
+
+const CHIEU_RAY_3D = -1.0;
+const MAC_DINH_GOC_VAI_0 = 90.0;
+const MAC_DINH_CHIEU_VAI = -1.0;
+const MAC_DINH_GOC_KHUYU_0 = 0.0;
+const MAC_DINH_CHIEU_KHUYU = 1.0;
+const KHUYU_DOC_LAP = true;
+
+const TIEN_TO_SERVO = "SV";
+const SERVO_MIN = 0.0;
+const SERVO_MAX = 180.0;
+const SERVO_GOC_MO = 120.0;
+const SERVO_GOC_KEP = 30.0;
+const SERVO_MAC_DINH = 90.0;
+const SERVO_HOME_LAM_VIEC = 90.0;
+const SERVO_DAO_CHIEU = false;
+
+const MAX_NGHIENG_RAD = 88 * Math.PI / 180;
+
+let state = {
+  t: [...VI_TRI_HOME_LAM_VIEC],
+  servo: SERVO_MAC_DINH,
+  gocVai0: MAC_DINH_GOC_VAI_0,
+  daoVai: (MAC_DINH_CHIEU_VAI < 0),
+  gocKhuyu0: MAC_DINH_GOC_KHUYU_0,
+  daoT3: (MAC_DINH_CHIEU_KHUYU < 0),
+  huong: -35 * Math.PI / 180,
+  nghieng: 26 * Math.PI / 180,
+  zoom: 0.96
+};
+
+let anim = null;
+
+// ==================== HÀM HÌNH HỌC 3D ====================
+function doiDoSang(hex, heSo) {
+  const r = Math.max(0, Math.min(255, Math.floor(parseInt(hex.slice(1,3), 16) * heSo)));
+  const g = Math.max(0, Math.min(255, Math.floor(parseInt(hex.slice(3,5), 16) * heSo)));
+  const b = Math.max(0, Math.min(255, Math.floor(parseInt(hex.slice(5,7), 16) * heSo)));
+  return "#" + [r,g,b].map(v => v.toString(16).padStart(2, "0")).join("");
+}
+
+function khoiCanhTay(d0, d1, rong, z0, z1, mau) {
+  const dx = d1[0] - d0[0], dy = d1[1] - d0[1];
+  const n = Math.hypot(dx, dy) || 1.0;
+  const nx = -dy / n * rong / 2, ny = dx / n * rong / 2;
+  const A = [d0[0] + nx, d0[1] + ny], B = [d1[0] + nx, d1[1] + ny];
+  const C = [d1[0] - nx, d1[1] - ny], D = [d0[0] - nx, d0[1] - ny];
+  const pairs = [[A,B,0.9],[B,C,0.75],[C,D,0.65],[D,A,0.8]];
+  const out = [];
+  for (const [a,b,k] of pairs) {
+    out.push(["mat", [[a[0],a[1],z0],[b[0],b[1],z0],[b[0],b[1],z1],[a[0],a[1],z1]], doiDoSang(mau, k)]);
+  }
+  out.push(["mat", [A,B,C,D].map(q => [q[0],q[1],z1]), doiDoSang(mau, 1.15)]);
+  return out;
+}
+
+function hinhTru(cx, cy, r, z0, z1, mau, soCanh = 14) {
+  const out = [];
+  for (let k = 0; k < soCanh; k++) {
+    const a = 2 * Math.PI * k / soCanh;
+    const b = 2 * Math.PI * (k + 1) / soCanh;
+    const sang = 0.65 + 0.35 * Math.cos((a + b) / 2 - 0.8);
+    out.push(["mat", [
+      [cx + r * Math.cos(a), cy + r * Math.sin(a), z0],
+      [cx + r * Math.cos(b), cy + r * Math.sin(b), z0],
+      [cx + r * Math.cos(b), cy + r * Math.sin(b), z1],
+      [cx + r * Math.cos(a), cy + r * Math.sin(a), z1]
+    ], doiDoSang(mau, sang)]);
+  }
+  const top = [];
+  for (let k = 0; k < soCanh; k++) {
+    const a = 2 * Math.PI * k / soCanh;
+    top.push([cx + r * Math.cos(a), cy + r * Math.sin(a), z1]);
+  }
+  out.push(["mat", top, doiDoSang(mau, 1.15)]);
+  return out;
+}
+
+function hinhTruNgang(y, z, r, x0, x1, mau, soCanh = 12) {
+  if (x1 - x0 < 1) return [];
+  const out = [];
+  for (let k = 0; k < soCanh; k++) {
+    const a = 2 * Math.PI * k / soCanh;
+    const b = 2 * Math.PI * (k + 1) / soCanh;
+    const sang = 0.65 + 0.35 * Math.cos((a + b) / 2 - 1.0);
+    out.push(["mat", [
+      [x0, y + r * Math.cos(a), z + r * Math.sin(a)],
+      [x1, y + r * Math.cos(a), z + r * Math.sin(a)],
+      [x1, y + r * Math.cos(b), z + r * Math.sin(b)],
+      [x0, y + r * Math.cos(b), z + r * Math.sin(b)]
+    ], doiDoSang(mau, sang)]);
+  }
+  return out;
+}
+
+function thanhPhang(p0, p1, rong, x0, x1, mau) {
+  const dy = p1[0] - p0[0], dz = p1[1] - p0[1];
+  const n = Math.hypot(dy, dz) || 1.0;
+  const ny = -dz / n * rong / 2, nz = dy / n * rong / 2;
+  const A = [p0[0] + ny, p0[1] + nz], B = [p1[0] + ny, p1[1] + nz];
+  const C = [p1[0] - ny, p1[1] - nz], D = [p0[0] - ny, p0[1] - nz];
+  const pairs = [[A,B,1.1],[B,C,0.75],[C,D,0.65],[D,A,0.8]];
+  const out = [];
+  for (const [a,b,k] of pairs) {
+    out.push(["mat", [[x0,a[0],a[1]],[x1,a[0],a[1]],[x1,b[0],b[1]],[x0,b[0],b[1]]], doiDoSang(mau, k)]);
+  }
+  out.push(["mat", [A,B,C,D].map(q => [x1,q[0],q[1]]), doiDoSang(mau, 1.0)]);
+  out.push(["mat", [A,B,C,D].map(q => [x0,q[0],q[1]]), doiDoSang(mau, 0.85)]);
+  return out;
+}
+
+function tinhTien(ds, dx, dy, dz) {
+  return ds.map(pt => [pt[0], pt[1].map(p => [p[0]+dx, p[1]+dy, p[2]+dz]), pt[2]]);
+}
+
+function xoayQuanhZ(ds, goc) {
+  const c = Math.cos(goc), sn = Math.sin(goc);
+  const q = p => [p[0]*c - p[1]*sn, p[0]*sn + p[1]*c, p[2]];
+  return ds.map(pt => [pt[0], pt[1].map(q), pt[2]]);
+}
+
+function dungDeXoay() {
+  return [
+    ...khoiCanhTay([-48, 0], [48, 0], 86, 0, 10, "#34495e"),
+    ...khoiCanhTay([-21, 0], [21, 0], 42, 10, 56, "#1c1c1c"),
+    ...hinhTru(0, 0, 17, 56, 86, "#bfc5cc", 14)
+  ];
+}
+
+function dungTayKepServo(y2, zw, gocServo) {
+  const ds = [
+    ...khoiCanhTay([-15, y2], [15, y2], 34, zw - 4, zw + 2, "#d9a6e8"),
+    ...khoiCanhTay([-14, y2], [14, y2], 30, zw - 10, zw - 4, "#34495e"),
+    ...khoiCanhTay([-12, y2], [12, y2], 20, zw - 24, zw - 10, "#1f3a93"),
+    ...khoiCanhTay([-17, y2], [17, y2], 18, zw - 16, zw - 13, "#2c3e50"),
+    ...hinhTruNgang(y2, zw - 21, 5.5, 12, 16, "#ecf0f1", 10)
+  ];
+  const zKhop = zw - 24.0;
+  const yTrai = y2 - 7.5, yPhai = y2 + 7.5;
+  ds.push(...hinhTruNgang(yTrai, zKhop, 5.5, -10, 10, "#95a5a6", 10));
+  ds.push(...hinhTruNgang(yPhai, zKhop, 5.5, -10, 10, "#95a5a6", 10));
+
+  let tiLeMo = Math.max(0.0, Math.min(1.0, (gocServo - SERVO_MIN) / (SERVO_MAX - SERVO_MIN)));
+  if (SERVO_DAO_CHIEU) tiLeMo = 1.0 - tiLeMo;
+
+  const phi = 0.65 * tiLeMo;
+  const ang1 = 0.22 + phi;
+  const ang2 = 0.44 - 0.64 * phi;
+  const L1 = 21.0, L2 = 20.0;
+
+  const pKhopL = [yTrai, zKhop];
+  const pKhuyuL = [yTrai - L1 * Math.sin(ang1), zKhop - L1 * Math.cos(ang1)];
+  const pMuiL = [pKhuyuL[0] + L2 * Math.sin(ang2), pKhuyuL[1] - L2 * Math.cos(ang2)];
+
+  const pKhopR = [yPhai, zKhop];
+  const pKhuyuR = [yPhai + L1 * Math.sin(ang1), zKhop - L1 * Math.cos(ang1)];
+  const pMuiR = [pKhuyuR[0] - L2 * Math.sin(ang2), pKhuyuR[1] - L2 * Math.cos(ang2)];
+
+  ds.push(...thanhPhang(pKhopL, pKhuyuL, 7.5, -7, 7, "#16a085"));
+  ds.push(...thanhPhang(pKhuyuL, pMuiL, 6.5, -7, 7, "#1abc9c"));
+  ds.push(...thanhPhang(pKhopR, pKhuyuR, 7.5, -7, 7, "#16a085"));
+  ds.push(...thanhPhang(pKhuyuR, pMuiR, 6.5, -7, 7, "#1abc9c"));
+  ds.push(...hinhTruNgang(pKhuyuL[0], pKhuyuL[1], 3.2, -8.5, 8.5, "#2c3e50", 8));
+  ds.push(...hinhTruNgang(pKhuyuR[0], pKhuyuR[1], 3.2, -8.5, 8.5, "#2c3e50", 8));
+  ds.push(...thanhPhang([pMuiL[0] + 2.2, pMuiL[1] + 5], [pMuiL[0] + 2.0, pMuiL[1] - 2], 3.0, -6, 6, "#2c3e50"));
+  ds.push(...thanhPhang([pMuiR[0] - 2.2, pMuiR[1] + 5], [pMuiR[0] - 2.0, pMuiR[1] - 2], 3.0, -6, 6, "#2c3e50"));
+  return ds;
+}
+
+// Động học thuận (FK) đồng bộ hoàn toàn hàm tinh_fk(...) trong Python v2.15.2
+function tinhFK(viTri, daoT3, gocVai0 = state.gocVai0, daoVai = state.daoVai, gocKhuyu0 = state.gocKhuyu0) {
+  const [t0, t1, t2, t3] = viTri;
+  const chieuVai = daoVai ? -1.0 : 1.0;
+  const chieuKhuyu = daoT3 ? -1.0 : 1.0;
+  const tiLe = MAX_TRUC_0 > 0 ? Math.max(0.0, Math.min(1.0, t0 / MAX_TRUC_0)) : 0.0;
+  const xc = CHIEU_RAY_3D * (-KHOANG_RAY + 2.0 * KHOANG_RAY * tiLe);
+
+  const s1 = gocVai0 + chieuVai * (t2 - VI_TRI_HOME_LAM_VIEC[2]);
+  const s2 = KHUYU_DOC_LAP
+    ? gocKhuyu0 + chieuKhuyu * (t3 - VI_TRI_HOME_LAM_VIEC[3])
+    : s1 + (gocKhuyu0 - gocVai0) + chieuKhuyu * (t3 - VI_TRI_HOME_LAM_VIEC[3]);
+
+  const a1 = s1 * Math.PI / 180;
+  const a2 = s2 * Math.PI / 180;
+  const yawDeg = t1 - VI_TRI_HOME_LAM_VIEC[1];
+  const yawRad = yawDeg * Math.PI / 180;
+  const cy = Math.cos(yawRad), sy = Math.sin(yawRad);
+
+  const P0 = [0.0, 0.0];
+  const P1 = [CHIEU_DAI_1 * Math.cos(a1), CHIEU_DAI_1 * Math.sin(a1)];
+  const P2 = [P1[0] + CHIEU_DAI_2 * Math.cos(a2), P1[1] + CHIEU_DAI_2 * Math.sin(a2)];
+  const zVai = CAO_DE_XE + CAO_TRUC_VAI;
+
+  const raTheGioi = (yl, zl) => [xc - yl * sy, yl * cy, zVai + zl];
+  const worldP2 = raTheGioi(P2[0], P2[1]);
+
+  const fkY2 = FK_L1_MM * Math.cos(a1) + FK_L2_MM * Math.cos(a2);
+  const fkZ2 = FK_L1_MM * Math.sin(a1) + FK_L2_MM * Math.sin(a2) + FK_LECH_Z_MM;
+  const fkP2 = [xc - fkY2 * sy, fkY2 * cy, FK_H_VAI_MM + fkZ2];
+
+  return {
+    xc, yawDeg, yawRad, s1, s2, a1, a2,
+    P0, P1, P2,
+    worldJ0: [xc, 0.0, 24.0],
+    worldJ1: [xc, 0.0, CAO_KHOP_J1],
+    worldJ2: [xc, 0.0, zVai],
+    worldJ3: raTheGioi(P1[0], P1[1]),
+    worldP2,
+    worldEE: [worldP2[0], worldP2[1], worldP2[2] - LECH_KHOP_KEP],
+    fkP2
+  };
+}
+
+function dungCanh(viTri, gocServo) {
+  const fk = tinhFK(viTri, state.daoT3, state.gocVai0, state.daoVai, state.gocKhuyu0);
+  const { xc, P0, P1, P2, yawRad } = fk;
+  const H = CHIEU_CAO_TAM;
+  const cao = p => [p[0], p[1] + H];
+
+  const ds = [];
+  const ban = khoiCanhTay([-260, 40], [260, 40], 250, -14, 0, "#d8dee9");
+  for (const pt of ban) ds.push(["nen", pt[1], pt[2]]);
+
+  ds.push(...khoiCanhTay([-210, 0], [210, 0], 86, 0, 10, "#aeb8c4"));
+  ds.push(...khoiCanhTay([-214, 0], [-198, 0], 88, 10, 46, "#7f8c8d"));
+  ds.push(...khoiCanhTay([198, 0], [214, 0], 88, 10, 46, "#7f8c8d"));
+  ds.push(...khoiCanhTay([214, 0], [254, 0], 42, 8, 48, "#1c1c1c"));
+
+  for (const [y, r, mau] of [[-28, 5, "#cfd8dc"], [28, 5, "#cfd8dc"], [0, 4, "#90a4ae"]]) {
+    ds.push(...hinhTruNgang(y, 24, r, -198, xc - 54, mau));
+    ds.push(...hinhTruNgang(y, 24, r, xc + 54, 198, mau));
+  }
+
+  ds.push(...khoiCanhTay([xc - 54, 0], [xc + 54, 0], 96, 14, CAO_DE_XE, "#8e44ad"));
+  ds.push(...tinhTien(dungDeXoay(), xc, 0, CAO_DE_XE));
+
+  const tay = [];
+  tay.push(...hinhTru(0, 0, 28, -26, -18, "#3a7bd5", 16));
+  tay.push(...thanhPhang([0, -18], [0, H], 44, 16, 22, "#a8e6b0"));
+  tay.push(...thanhPhang([0, -18], [0, H], 44, -22, -16, "#a8e6b0"));
+  tay.push(...thanhPhang([0, -21], [0, 21], 42, 30, 70, "#1c1c1c"));
+  tay.push(...thanhPhang([0, -21], [0, 21], 42, -70, -30, "#1c1c1c"));
+  tay.push(...hinhTruNgang(0, 0, 11, 22, 30, "#bfc5cc"));
+  tay.push(...hinhTruNgang(0, 0, 11, -30, -22, "#bfc5cc"));
+
+  tay.push(...thanhPhang(P0, P1, 26, -16, -4, "#a50d0d"));
+  tay.push(...thanhPhang(P1, P2, 24, 4, 16, "#d9b99b"));
+  tay.push(...thanhPhang(cao(P0), cao(P1), 10, -4, 4, "#1f8a8a"));
+  tay.push(...thanhPhang(cao(P1), cao(P2), 10, -4, 4, "#8ee08e"));
+  tay.push(...thanhPhang(P0, cao(P0), 18, -4, 4, "#6fae7a"));
+  tay.push(...thanhPhang(P1, cao(P1), 24, -4, 4, "#2f4fa0"));
+  tay.push(...thanhPhang(P2, cao(P2), 16, -4, 4, "#b01fb0"));
+
+  for (const [p, r] of [[P0, 9], [P1, 9], [P2, 7]]) {
+    tay.push(...hinhTruNgang(p[0], p[1], r, -18, 18, "#2c3e50"));
+  }
+  for (const p of [cao(P0), cao(P1), cao(P2)]) {
+    tay.push(...hinhTruNgang(p[0], p[1], 4.5, -9, 9, "#1b4f9c"));
+  }
+
+  const [y2, z2] = P2;
+  const zw = z2 - 21;
+  tay.push(...thanhPhang(P2, [y2, z2 - 17], 14, -4, 4, "#b01fb0"));
+  tay.push(...dungTayKepServo(y2, zw, gocServo));
+
+  ds.push(...tinhTien(xoayQuanhZ(tay, yawRad), xc, 0, CAO_DE_XE + CAO_TRUC_VAI));
+
+  return { ds, fk };
+}
+
+function xoayDiem(p, huong, nghieng) {
+  const [x, y, z] = p;
+  const c = Math.cos(huong), s = Math.sin(huong);
+  const x1 = x * c - y * s;
+  const y1 = x * s + y * c;
+  const ce = Math.cos(nghieng), se = Math.sin(nghieng);
+  return [x1, z * ce + y1 * se, y1 * ce - z * se];
+}
+
+function clamp(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function drawRoundedBox(x, y, w, h, r) {
+  ctx.beginPath();
+  if (typeof ctx.roundRect === "function") {
+    ctx.roundRect(x, y, w, h, r);
+  } else {
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+}
+
+// ==================== VẼ MŨI TÊN, TRỤC XYZ, JOINT & CHIẾU P2 ====================
+function drawArrow2D(x0, y0, x1, y1, color, width = 2.6, headLen = 10) {
+  const dx = x1 - x0, dy = y1 - y0;
+  if (Math.hypot(dx, dy) < 2.0) return;
+  const angle = Math.atan2(dy, dx);
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(x0, y0);
+  ctx.lineTo(x1, y1);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x1 - headLen * Math.cos(angle - Math.PI / 6), y1 - headLen * Math.sin(angle - Math.PI / 6));
+  ctx.lineTo(x1 - headLen * Math.cos(angle + Math.PI / 6), y1 - headLen * Math.sin(angle + Math.PI / 6));
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawXYZAxes(chieu, W, H) {
+  const O = chieu([0, 0, 0]);
+  const axes = [
+    { name: "+X", color: "#e53935", from: [-270, 0, 0], to: [295, 0, 0], dir: [1, 0, 0], ticks: [-200, -100, 100, 200] },
+    { name: "+Y", color: "#2e7d32", from: [0, -250, 0], to: [0, 295, 0], dir: [0, 1, 0], ticks: [-200, -100, 100, 200] },
+    { name: "+Z", color: "#1e88e5", from: [0, 0, 0],    to: [0, 0, 340], dir: [0, 0, 1], ticks: [100, 200, 300] }
+  ];
+
+  // Nửa âm (nét đứt mảnh)
+  ctx.save();
+  ctx.setLineDash([5, 5]);
+  ctx.lineWidth = 1.3;
+  for (const ax of axes) {
+    if (ax.from[0] !== 0 || ax.from[1] !== 0 || ax.from[2] !== 0) {
+      const pFrom = chieu(ax.from);
+      ctx.strokeStyle = ax.color + "88";
+      ctx.beginPath();
+      ctx.moveTo(pFrom[0], pFrom[1]);
+      ctx.lineTo(O[0], O[1]);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+
+  // Nửa dương (mũi tên đậm + vạch chia số + nhãn X/Y/Z)
+  ctx.save();
+  for (const ax of axes) {
+    const pTo = chieu(ax.to);
+    const dx = pTo[0] - O[0], dy = pTo[1] - O[1];
+    if (Math.hypot(dx, dy) < 6.0) continue;
+    drawArrow2D(O[0], O[1], pTo[0], pTo[1], ax.color, 2.5, 10.5);
+
+    ctx.font = "600 10px Consolas, monospace";
+    ctx.fillStyle = ax.color;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    for (const v of ax.ticks) {
+      const pt3 = [ax.dir[0] * v, ax.dir[1] * v, ax.dir[2] * v];
+      const p = chieu(pt3);
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillText(String(v), p[0] + 5, p[1] - 4);
+    }
+
+    const len = Math.hypot(dx, dy) || 1;
+    const lx = clamp(pTo[0] + (dx / len) * 16, 18, W - 18);
+    const ly = clamp(pTo[1] + (dy / len) * 15, 14, H - 14);
+    ctx.font = "bold 12.5px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "rgba(255,255,255,0.9)";
+    ctx.fillRect(lx - 13, ly - 9, 26, 18);
+    ctx.fillStyle = ax.color;
+    ctx.fillText(ax.name, lx, ly);
+  }
+
+  // Gốc O(0,0,0)
+  ctx.beginPath();
+  ctx.arc(O[0], O[1], 4, 0, Math.PI * 2);
+  ctx.fillStyle = "#0f172a";
+  ctx.fill();
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.font = "bold 11px Consolas, monospace";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.fillStyle = "#0f172a";
+  ctx.fillText("O(0,0,0)", O[0] + 6, O[1] + 5);
+  ctx.restore();
+}
+
+function getJointItems(chieu, fk) {
+  return [
+    { name: "J0", p: fk.worldJ0, color: "#8e44ad", ox: -28, oy: 16 },
+    { name: "J1", p: fk.worldJ1, color: "#3a7bd5", ox: -30, oy: 12 },
+    { name: "J2", p: fk.worldJ2, color: "#e67e22", ox: -30, oy: -18 },
+    { name: "J3", p: fk.worldJ3, color: "#c0392b", ox: -28, oy: -18 },
+    { name: "P2", p: fk.worldP2, color: "#f59e0b", ox: 24,  oy: 16 }
+  ].map(it => ({ ...it, pt: chieu(it.p) }));
+}
+
+function drawJointSkeleton(items) {
+  ctx.save();
+  // Đường khung xương nối J0 -> J1 -> J2 -> J3 -> P2 (viền trắng + nét đứt đen)
+  ctx.lineCap = "round";
+  for (let i = 0; i < items.length - 1; i++) {
+    const a = items[i].pt, b = items[i + 1].pt;
+    ctx.setLineDash([]);
+    ctx.strokeStyle = "rgba(255,255,255,0.92)";
+    ctx.lineWidth = 4.0;
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
+    ctx.stroke();
+
+    ctx.setLineDash([4, 3]);
+    ctx.strokeStyle = "#1e293b";
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+function getJointFrames(fk, mode, includeEE) {
+  const xW = [1, 0, 0], yW = [0, 1, 0], zW = [0, 0, 1];
+  if (mode === "world") {
+    const list = [
+      { tag: "0", p: fk.worldJ0, axes: [xW, yW, zW] },
+      { tag: "1", p: fk.worldJ1, axes: [xW, yW, zW] },
+      { tag: "2", p: fk.worldJ2, axes: [xW, yW, zW] },
+      { tag: "3", p: fk.worldJ3, axes: [xW, yW, zW] },
+      { tag: "p", p: fk.worldP2, axes: [xW, yW, zW] }
+    ];
+    if (includeEE) list.push({ tag: "e", p: fk.worldEE, axes: [xW, yW, zW] });
+    return list;
+  }
+
+  // Hệ trục vuông góc thuận tay phải (Local):
+  // - J0: tịnh tiến theo ray X (trùng hướng World)
+  // - J1: Rz(yawRad)
+  // - J2: Rz(yawRad) * Rx(a1)  -> y2 dọc khâu vai J2->J3
+  // - J3: Rz(yawRad) * Rx(a2)  -> y3 dọc khâu khuỷu J3->P2
+  // - P2 / EE: cơ cấu bình hành giữ thẳng đứng (cùng hướng J1)
+  const cy = Math.cos(fk.yawRad), sy = Math.sin(fk.yawRad);
+  const c1 = Math.cos(fk.a1), sn1 = Math.sin(fk.a1);
+  const c2 = Math.cos(fk.a2), sn2 = Math.sin(fk.a2);
+
+  const x1 = [cy, sy, 0], y1 = [-sy, cy, 0], z1 = [0, 0, 1];
+  const x2 = x1, y2 = [-sy * c1, cy * c1, sn1], z2 = [sy * sn1, -cy * sn1, c1];
+  const x3 = x1, y3 = [-sy * c2, cy * c2, sn2], z3 = [sy * sn2, -cy * sn2, c2];
+
+  const list = [
+    { tag: "0", p: fk.worldJ0, axes: [xW, yW, zW] },
+    { tag: "1", p: fk.worldJ1, axes: [x1, y1, z1] },
+    { tag: "2", p: fk.worldJ2, axes: [x2, y2, z2] },
+    { tag: "3", p: fk.worldJ3, axes: [x3, y3, z3] },
+    { tag: "p", p: fk.worldP2, axes: [x1, y1, z1] }
+  ];
+  if (includeEE) list.push({ tag: "e", p: fk.worldEE, axes: [x1, y1, z1] });
+  return list;
+}
+
+function drawJointFrames(chieu, fk, W, H) {
+  const mode = document.getElementById("cfgFrameMode").value;
+  const L = parseFloat(document.getElementById("cfgFrameLen").value) || 32;
+  const showLbl = document.getElementById("cfgFrameLbl").checked;
+  const includeEE = document.getElementById("cfgFrameEE").checked;
+  const showJointDot = !document.getElementById("chkJoint").checked;
+  const frames = getJointFrames(fk, mode, includeEE);
+  const colors = ["#e53935", "#2e7d32", "#1e88e5"];
+  const names = ["x", "y", "z"];
+
+  ctx.save();
+  for (const fr of frames) {
+    const o = chieu(fr.p);
+    const arrows = fr.axes.map((v, i) => {
+      const tip = chieu([fr.p[0] + v[0] * L, fr.p[1] + v[1] * L, fr.p[2] + v[2] * L]);
+      return { tip, depth: tip[2], color: colors[i], label: names[i] + fr.tag };
+    });
+    // Sắp xếp từ xa tới gần để mũi tên hướng về camera nổi lên trên
+    arrows.sort((a, b) => b.depth - a.depth);
+
+    for (const ax of arrows) {
+      const dx = ax.tip[0] - o[0], dy = ax.tip[1] - o[1];
+      const len = Math.hypot(dx, dy);
+      if (len < 4.0) continue;
+
+      // Viền trắng dày giúp trục XYZ nổi rõ trên nền motor đen và đường nét đứt
+      ctx.strokeStyle = "rgba(255,255,255,0.92)";
+      ctx.lineWidth = 4.4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(o[0], o[1]);
+      ctx.lineTo(ax.tip[0], ax.tip[1]);
+      ctx.stroke();
+
+      drawArrow2D(o[0], o[1], ax.tip[0], ax.tip[1], ax.color, 2.2, 7.0);
+
+      if (showLbl) {
+        const lx = clamp(ax.tip[0] + (dx / len) * 9.5, 12, W - 12);
+        const ly = clamp(ax.tip[1] + (dy / len) * 9.5, 10, H - 10);
+        ctx.font = "bold 9.5px Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = "rgba(255,255,255,0.96)";
+        ctx.lineWidth = 3.2;
+        ctx.strokeText(ax.label, lx, ly);
+        ctx.fillStyle = ax.color;
+        ctx.fillText(ax.label, lx, ly);
+      }
+    }
+
+    if (showJointDot || fr.tag === "e") {
+      ctx.beginPath();
+      ctx.arc(o[0], o[1], 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = fr.tag === "e" ? "#16a085" : "#0f172a";
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.0;
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+function drawJointDots(items, W, H, showP2Label) {
+  ctx.save();
+  for (const it of items) {
+    const r = it.name === "P2" ? 5.6 : 4.8;
+    ctx.beginPath();
+    ctx.arc(it.pt[0], it.pt[1], r, 0, Math.PI * 2);
+    ctx.fillStyle = it.color;
+    ctx.fill();
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    if (it.name === "P2" && !showP2Label) continue;
+    const lx = clamp(it.pt[0] + it.ox, 16, W - 16);
+    const ly = clamp(it.pt[1] + it.oy, 12, H - 12);
+    ctx.fillStyle = "rgba(255,255,255,0.95)";
+    drawRoundedBox(lx - 13, ly - 9, 26, 18, 4);
+    ctx.fill();
+    ctx.strokeStyle = it.color;
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+    ctx.font = "bold 10.5px Consolas, monospace";
+    ctx.fillStyle = "#0f172a";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(it.name, lx, ly);
+  }
+  ctx.restore();
+}
+
+function drawP2Projection(chieu, worldP2, fkP2, W, H) {
+  const [wx, wy, wz] = worldP2;
+  const [fx, fy, fz] = fkP2;
+  const p3 = chieu([wx, wy, wz]);
+  const pFloor = chieu([wx, wy, 0]);
+  const pX = chieu([wx, 0, 0]);
+  const pY = chieu([0, wy, 0]);
+
+  ctx.save();
+  ctx.setLineDash([4, 4]);
+  ctx.lineWidth = 1.5;
+
+  // Gióng Z xuống sàn
+  ctx.strokeStyle = "#1e88e5cc";
+  ctx.beginPath();
+  ctx.moveTo(p3[0], p3[1]);
+  ctx.lineTo(pFloor[0], pFloor[1]);
+  ctx.stroke();
+
+  // Gióng từ sàn sang trục Y (song song X) và trục X (song song Y)
+  ctx.strokeStyle = "#e5393599";
+  ctx.beginPath();
+  ctx.moveTo(pFloor[0], pFloor[1]);
+  ctx.lineTo(pY[0], pY[1]);
+  ctx.stroke();
+
+  ctx.strokeStyle = "#2e7d3299";
+  ctx.beginPath();
+  ctx.moveTo(pFloor[0], pFloor[1]);
+  ctx.lineTo(pX[0], pX[1]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Chấm hình chiếu trên sàn
+  ctx.beginPath();
+  ctx.arc(pFloor[0], pFloor[1], 3.5, 0, Math.PI * 2);
+  ctx.fillStyle = "#1e88e5";
+  ctx.fill();
+
+  // Chấm đầu mút P2
+  ctx.beginPath();
+  ctx.arc(p3[0], p3[1], 5.8, 0, Math.PI * 2);
+  ctx.fillStyle = "#f59e0b";
+  ctx.fill();
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Thẻ tọa độ P2(X, Y, Z) được kẹp gọn trong khung canvas
+  const label = `P2 (${fx.toFixed(0)}, ${fy.toFixed(0)}, ${fz.toFixed(0)})`;
+  ctx.font = "bold 11px Consolas, monospace";
+  const boxW = ctx.measureText(label).width + 12;
+  const boxH = 20;
+  const bx = clamp(p3[0] + 12, 6, W - boxW - 6);
+  const by = clamp(p3[1] - 32, 6, H - boxH - 6);
+  ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+  drawRoundedBox(bx, by, boxW, boxH, 5);
+  ctx.fill();
+  ctx.strokeStyle = "#f59e0b";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = "#fde68a";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, bx + 6, by + boxH / 2);
+  ctx.restore();
+}
+
+function drawCornerGizmo(W, H) {
+  const cx = W - 54, cy = H - 54, L = 32;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, 42, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(248, 250, 252, 0.92)";
+  ctx.fill();
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  const items = [
+    { lbl: "X", v: [1, 0, 0], col: "#e53935" },
+    { lbl: "Y", v: [0, 1, 0], col: "#2e7d32" },
+    { lbl: "Z", v: [0, 0, 1], col: "#1e88e5" }
+  ].map(it => {
+    const r = xoayDiem(it.v, state.huong, state.nghieng);
+    return { ...it, x: cx + r[0] * L, y: cy - r[1] * L, depth: r[2] };
+  });
+
+  items.sort((a, b) => b.depth - a.depth);
+  for (const it of items) {
+    drawArrow2D(cx, cy, it.x, it.y, it.col, 2.2, 7);
+    const dx = it.x - cx, dy = it.y - cy, d = Math.hypot(dx, dy) || 1;
+    ctx.font = "bold 11px 'Segoe UI', sans-serif";
+    ctx.fillStyle = it.col;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(it.lbl, it.x + (dx / d) * 10, it.y + (dy / d) * 10);
+  }
+  ctx.restore();
+}
+
+// ==================== VẼ CANVAS 3D ====================
+const canvas = document.getElementById("cv3d");
+const ctx = canvas.getContext("2d");
+
+function resizeCanvas() {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+  canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  render();
+}
+window.addEventListener("resize", resizeCanvas);
+
+function render() {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const W = rect.width, H = rect.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const baseScale = Math.min(W, H) / 600;
+  const tyLe = baseScale * state.zoom;
+  const ox = W * 0.5;
+  // Dịch tâm dọc tự động khi xoay lên góc nhìn Top (giống Python v2.15.2)
+  const degNghieng = state.nghieng * 180 / Math.PI;
+  const heSoTop = clamp((degNghieng - 45.0) / 43.0, 0.0, 1.0);
+  const oy = H * (0.68 - 0.18 * heSoTop);
+
+  function chieu(p) {
+    const [x, len, sau] = xoayDiem(p, state.huong, state.nghieng);
+    return [ox + x * tyLe, oy - len * tyLe, sau];
+  }
+
+  // Lưới mặt sàn XY
+  ctx.strokeStyle = "#e6e9ef";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let k = -250; k <= 250; k += 50) {
+    let a = chieu([k, -250, 0]), b = chieu([k, 250, 0]);
+    ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
+    a = chieu([-250, k, 0]); b = chieu([250, k, 0]);
+    ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
+  }
+  ctx.stroke();
+
+  const { ds, fk } = dungCanh(state.t, state.servo);
+  const nen = [], ve = [];
+
+  for (const pt of ds) {
+    const diem = pt[1].map(chieu);
+    let sauSum = 0;
+    for (const q of diem) sauSum += q[2];
+    const item = { sau: sauSum / diem.length, diem, mau: pt[2] };
+    if (pt[0] === "nen") nen.push(item);
+    else ve.push(item);
+  }
+
+  // Vẽ mặt bàn trước
+  nen.sort((a, b) => b.sau - a.sau);
+  for (const item of nen) {
+    ctx.beginPath();
+    ctx.moveTo(item.diem[0][0], item.diem[0][1]);
+    for (let i = 1; i < item.diem.length; i++) ctx.lineTo(item.diem[i][0], item.diem[i][1]);
+    ctx.closePath();
+    ctx.fillStyle = item.mau;
+    ctx.fill();
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 0.6;
+    ctx.stroke();
+  }
+
+  // Vẽ robot
+  ve.sort((a, b) => b.sau - a.sau);
+  for (const item of ve) {
+    ctx.beginPath();
+    ctx.moveTo(item.diem[0][0], item.diem[0][1]);
+    for (let i = 1; i < item.diem.length; i++) ctx.lineTo(item.diem[i][0], item.diem[i][1]);
+    ctx.closePath();
+    ctx.fillStyle = item.mau;
+    ctx.fill();
+    ctx.strokeStyle = "#556070";
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+  }
+
+  const showAxes = document.getElementById("chkAxes").checked;
+  const showJoint = document.getElementById("chkJoint").checked;
+  const showJointXYZ = document.getElementById("chkJointXYZ").checked;
+  const showDrop = document.getElementById("chkDrop").checked;
+
+  // Thứ tự lớp phủ: trục gốc O -> khung xương nét đứt -> trục XYZ từng khớp -> chấm & nhãn -> gióng P2
+  if (showAxes) drawXYZAxes(chieu, W, H);
+  const jointItems = (showJoint || showJointXYZ) ? getJointItems(chieu, fk) : null;
+  if (showJoint) drawJointSkeleton(jointItems);
+  if (showJointXYZ) drawJointFrames(chieu, fk, W, H);
+  if (showJoint) drawJointDots(jointItems, W, H, !showDrop);
+  if (showDrop) drawP2Projection(chieu, fk.worldP2, fk.fkP2, W, H);
+  if (showAxes) drawCornerGizmo(W, H);
+
+  // Cập nhật thông số FK
+  document.getElementById("outX").textContent = fk.fkP2[0].toFixed(1);
+  document.getElementById("outY").textContent = fk.fkP2[1].toFixed(1);
+  document.getElementById("outZ").textContent = fk.fkP2[2].toFixed(1);
+  document.getElementById("outS1").textContent = fk.s1.toFixed(1) + "°";
+  document.getElementById("outS2").textContent = fk.s2.toFixed(1) + "°";
+  document.getElementById("outYaw").textContent = fk.yawDeg.toFixed(1) + "°";
+  document.getElementById("outEE").textContent =
+    `Chốt ngàm kẹp (EE): X=${fk.worldEE[0].toFixed(1)}  Y=${fk.worldEE[1].toFixed(1)}  Z=${fk.worldEE[2].toFixed(1)}`;
+
+  const jointRows = [
+    ["J0", fk.worldJ0],
+    ["J1", fk.worldJ1],
+    ["J2", fk.worldJ2],
+    ["J3", fk.worldJ3],
+    ["P2 (FK)", fk.fkP2],
+    ["EE", fk.worldEE]
+  ];
+  document.getElementById("jointCoordsBody").innerHTML = jointRows
+    .map(([name, p]) =>
+      `<tr><td><b>${name}</b></td><td>${p[0].toFixed(1)}</td><td>${p[1].toFixed(1)}</td><td>${p[2].toFixed(1)}</td></tr>`
+    ).join("");
+
+  const cmdParts = [
+    `0:${trimNum(state.t[0])}`,
+    `1:${trimNum(state.t[1])}`,
+    `2:${trimNum(state.t[2])}`,
+    `3:${trimNum(state.t[3])}`,
+    `${TIEN_TO_SERVO}:${trimNum(state.servo)}`
+  ];
+  const cmd = cmdParts.join("\n");
+  document.getElementById("serialOut").textContent = cmdParts.join("  |  ");
+  document.getElementById("serialOut").dataset.raw = cmd;
+
+  const dirCmd = state.daoT3 ? "3:DIR:-1" : "3:DIR:1";
+  document.getElementById("dirCmdOut").textContent = dirCmd;
+  document.getElementById("dirRow").className = state.daoT3 ? "dir-row inverted" : "dir-row";
+
+  document.getElementById("hud").innerHTML =
+    `J0: <b>${state.t[0].toFixed(1)} mm</b> | J1: <b>${state.t[1].toFixed(1)}°</b> | J2: <b>${state.t[2].toFixed(1)}°</b> | J3: <b>${state.t[3].toFixed(1)}°</b> | SV: <b>${state.servo.toFixed(0)}°</b><br>` +
+    `P2: (${fk.fkP2[0].toFixed(1)}, ${fk.fkP2[1].toFixed(1)}, ${fk.fkP2[2].toFixed(1)}) &nbsp;|&nbsp; s1=${fk.s1.toFixed(1)}° &nbsp; s2=${fk.s2.toFixed(1)}° &nbsp; ψ=${fk.yawDeg.toFixed(1)}°`;
+}
+
+function trimNum(v) {
+  return Number(v.toFixed(2)).toString();
+}
+
+// ==================== TƯƠNG TÁC CHUỘT / CẢM ỨNG ====================
+let dragging = false, lastX = 0, lastY = 0;
+
+canvas.addEventListener("pointerdown", e => {
+  dragging = true;
+  lastX = e.clientX; lastY = e.clientY;
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener("pointermove", e => {
+  if (!dragging) return;
+  const dx = e.clientX - lastX, dy = e.clientY - lastY;
+  lastX = e.clientX; lastY = e.clientY;
+  state.huong += dx * 0.01;
+  state.nghieng = clamp(state.nghieng + dy * 0.01, 0.0, MAX_NGHIENG_RAD);
+  render();
+});
+canvas.addEventListener("pointerup", () => { dragging = false; });
+canvas.addEventListener("pointercancel", () => { dragging = false; });
+canvas.addEventListener("dblclick", () => setView("iso"));
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  zoomBy(e.deltaY < 0 ? 1.08 : 0.92);
+}, { passive: false });
+
+function zoomBy(f) {
+  state.zoom = clamp(state.zoom * f, 0.45, 2.6);
+  render();
+}
+
+function setView(mode) {
+  if (mode === "iso") { state.huong = -35 * Math.PI / 180; state.nghieng = 26 * Math.PI / 180; state.zoom = 0.96; }
+  else if (mode === "side") { state.huong = -Math.PI / 2; state.nghieng = 0; state.zoom = 0.96; }
+  else if (mode === "front") { state.huong = 0; state.nghieng = 0; state.zoom = 0.96; }
+  else if (mode === "top") { state.huong = 0; state.nghieng = MAX_NGHIENG_RAD; state.zoom = 0.92; }
+  render();
+}
+
+// ==================== ĐIỀU KHIỂN INPUT, JOG, PRESET & CĂN CHỈNH ====================
+const bounds = [[0, MAX_TRUC_0], [-GOC_LECH_HOME_T1, 180], [0, 90], [0, 150]];
+
+function syncInputsFromState() {
+  for (let i = 0; i < 4; i++) {
+    document.getElementById("rng" + i).value = state.t[i];
+    document.getElementById("num" + i).value = trimNum(state.t[i]);
+  }
+  document.getElementById("rngS").value = state.servo;
+  document.getElementById("numS").value = trimNum(state.servo);
+}
+
+function syncCalibUI() {
+  const btn = document.getElementById("btnDaoT3");
+  btn.textContent = state.daoT3 ? "⇄ Đang đảo (-)" : "⇄ Đảo chiều (+)";
+  btn.className = state.daoT3 ? "btn-sm btn-orange" : "btn-sm";
+  document.getElementById("cfgVai0").value = trimNum(state.gocVai0);
+  document.getElementById("cfgDaoVai").checked = state.daoVai;
+  document.getElementById("cfgKhuyu0").value = trimNum(state.gocKhuyu0);
+  document.getElementById("cfgDaoKhuyu").checked = state.daoT3;
+}
+
+for (let i = 0; i < 4; i++) {
+  const rng = document.getElementById("rng" + i);
+  const num = document.getElementById("num" + i);
+  rng.addEventListener("input", () => {
+    anim = null;
+    state.t[i] = parseFloat(rng.value);
+    num.value = trimNum(state.t[i]);
+    render();
+  });
+  num.addEventListener("input", () => {
+    const v = parseFloat(num.value);
+    if (isNaN(v)) return;
+    anim = null;
+    state.t[i] = clamp(v, bounds[i][0], bounds[i][1]);
+    rng.value = state.t[i];
+    render();
+  });
+}
+
+const rngS = document.getElementById("rngS");
+const numS = document.getElementById("numS");
+rngS.addEventListener("input", () => {
+  anim = null;
+  state.servo = parseFloat(rngS.value);
+  numS.value = trimNum(state.servo);
+  render();
+});
+numS.addEventListener("input", () => {
+  const v = parseFloat(numS.value);
+  if (isNaN(v)) return;
+  anim = null;
+  state.servo = clamp(v, SERVO_MIN, SERVO_MAX);
+  rngS.value = state.servo;
+  render();
+});
+
+function getJogStep() {
+  const v = parseFloat(document.getElementById("selJog").value);
+  return isNaN(v) ? 5.0 : Math.max(0.1, v);
+}
+
+function jogAxis(idx, sign) {
+  anim = null;
+  const step = getJogStep();
+  state.t[idx] = Number(clamp(state.t[idx] + sign * step, bounds[idx][0], bounds[idx][1]).toFixed(2));
+  syncInputsFromState();
+  render();
+}
+
+function jogServo(sign) {
+  anim = null;
+  const step = getJogStep();
+  state.servo = Number(clamp(state.servo + sign * step, SERVO_MIN, SERVO_MAX).toFixed(1));
+  syncInputsFromState();
+  render();
+}
+
+function setServo(val) {
+  animateTo(state.t, val);
+}
+
+function toggleDaoT3() {
+  state.daoT3 = !state.daoT3;
+  syncCalibUI();
+  render();
+}
+
+document.getElementById("cfgVai0").addEventListener("input", e => {
+  const v = parseFloat(e.target.value);
+  if (!isNaN(v)) { state.gocVai0 = v; render(); }
+});
+document.getElementById("cfgDaoVai").addEventListener("change", e => {
+  state.daoVai = e.target.checked;
+  render();
+});
+document.getElementById("cfgKhuyu0").addEventListener("input", e => {
+  const v = parseFloat(e.target.value);
+  if (!isNaN(v)) { state.gocKhuyu0 = v; render(); }
+});
+document.getElementById("cfgDaoKhuyu").addEventListener("change", e => {
+  state.daoT3 = e.target.checked;
+  syncCalibUI();
+  render();
+});
+document.getElementById("cfgFrameMode").addEventListener("change", () => render());
+document.getElementById("cfgFrameLen").addEventListener("input", e => {
+  document.getElementById("lblFrameLen").textContent = e.target.value;
+  render();
+});
+document.getElementById("cfgFrameLbl").addEventListener("change", () => render());
+document.getElementById("cfgFrameEE").addEventListener("change", () => render());
+
+function resetCalibration() {
+  document.getElementById("cfgFrameMode").value = "local";
+  document.getElementById("cfgFrameLen").value = "32";
+  document.getElementById("lblFrameLen").textContent = "32";
+  document.getElementById("cfgFrameLbl").checked = true;
+  document.getElementById("cfgFrameEE").checked = false;
+  state.gocVai0 = MAC_DINH_GOC_VAI_0;
+  state.daoVai = (MAC_DINH_CHIEU_VAI < 0);
+  state.gocKhuyu0 = MAC_DINH_GOC_KHUYU_0;
+  state.daoT3 = (MAC_DINH_CHIEU_KHUYU < 0);
+  syncCalibUI();
+  render();
+  showToast("Đã khôi phục căn chỉnh mặc định v2.15.2!");
+}
+
+function applyPreset(name) {
+  if (name === "home_nghi") animateTo(VI_TRI_HOME_NGHI, SERVO_MAC_DINH);
+  else if (name === "home_lv") animateTo(VI_TRI_HOME_LAM_VIEC, SERVO_HOME_LAM_VIEC);
+  else if (name === "ngang") animateTo([0, 0, 90, 55], SERVO_MAC_DINH);
+  else if (name === "vuon_cao") animateTo([150, 30, 20, 100], SERVO_GOC_MO);
+}
+
+function animateTo(targetT, targetServo) {
+  const startT = [...state.t];
+  const startS = state.servo;
+  const t0 = performance.now();
+  const dur = 450;
+  anim = { startT, targetT: [...targetT], startS, targetS: targetServo, t0, dur };
+  requestAnimationFrame(stepAnim);
+}
+
+function stepAnim(now) {
+  if (!anim) return;
+  const u = Math.min(1, (now - anim.t0) / anim.dur);
+  const ease = 1 - Math.pow(1 - u, 3);
+  for (let i = 0; i < 4; i++) {
+    state.t[i] = anim.startT[i] + (anim.targetT[i] - anim.startT[i]) * ease;
+  }
+  state.servo = anim.startS + (anim.targetS - anim.startS) * ease;
+  syncInputsFromState();
+  render();
+  if (u < 1) requestAnimationFrame(stepAnim);
+  else anim = null;
+}
+
+function copyText(text, msg) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => showToast(msg)).catch(() => fallbackCopy(text, msg));
+  } else {
+    fallbackCopy(text, msg);
+  }
+}
+function copySerial() {
+  const raw = document.getElementById("serialOut").dataset.raw || "";
+  copyText(raw, "Đã sao chép lệnh Serial!");
+}
+function copyDirCmd() {
+  const dirCmd = document.getElementById("dirCmdOut").textContent || "";
+  copyText(dirCmd, `Đã sao chép ${dirCmd}!`);
+}
+function fallbackCopy(text, msg) {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand("copy");
+  document.body.removeChild(ta);
+  showToast(msg);
+}
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 1800);
+}
+
+document.getElementById("lblL1").textContent = FK_L1_MM;
+document.getElementById("lblL2").textContent = FK_L2_MM;
+document.getElementById("lblHVai").textContent = FK_H_VAI_MM;
+document.getElementById("lblLechZ").textContent = FK_LECH_Z_MM;
+
+syncCalibUI();
+syncInputsFromState();
+resizeCanvas();
+</script>
+</body>
+</html>
